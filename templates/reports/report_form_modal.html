@@ -1,0 +1,80 @@
+<div class="modal-overlay" id="report-modal-overlay">
+  <div class="modal" style="max-width:720px;">
+    <div class="modal-header">
+      <h2>{% if mode == 'edit' %}Edit Pekerjaan{% else %}Tambah Pekerjaan{% endif %}</h2>
+      <button type="button" class="modal-close" onclick="closeReportModal()">&times;</button>
+    </div>
+    <form method="post" action="{% if mode == 'edit' %}{% url 'reports:report_edit' report.id %}{% else %}{% url 'reports:report_create' %}{% endif %}" novalidate id="report-modal-form" onsubmit="submitReportModal(event, this)">
+      {% csrf_token %}
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="{{ form.nama_laporan.id_for_label }}">Nama pekerjaan *</label>
+          {{ form.nama_laporan }}
+          {% for e in form.nama_laporan.errors %}<ul class="errorlist"><li>{{ e }}</li></ul>{% endfor %}
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="{{ form.entity.id_for_label }}">Divisi</label>
+            {{ form.entity }}
+            {% for e in form.entity.errors %}<ul class="errorlist"><li>{{ e }}</li></ul>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.regulator.id_for_label }}">Regulator</label>
+            {{ form.regulator }}
+            {% for e in form.regulator.errors %}<ul class="errorlist"><li>{{ e }}</li></ul>{% endfor %}
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="{{ form.portal_sistem.id_for_label }}">Portal / Sistem</label>
+          {{ form.portal_sistem }}
+          {% for e in form.portal_sistem.errors %}<ul class="errorlist"><li>{{ e }}</li></ul>{% endfor %}
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="{{ form.frekuensi.id_for_label }}">Frekuensi</label>
+            {{ form.frekuensi }}
+            {% for e in form.frekuensi.errors %}<ul class="errorlist"><li>{{ e }}</li></ul>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.deadline_next.id_for_label }}">Deadline berikutnya *</label>
+            {{ form.deadline_next }}
+            {% for e in form.deadline_next.errors %}<ul class="errorlist"><li>{{ e }}</li></ul>{% endfor %}
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="{{ form.pengunggah_freeform.id_for_label }}">Pengunggah</label>
+            {{ form.pengunggah_freeform }}
+            {% for e in form.pengunggah_freeform.errors %}<ul class="errorlist"><li>{{ e }}</li></ul>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.pic_name_freeform.id_for_label }}">PIC</label>
+            {{ form.pic_name_freeform }}
+            {% for e in form.pic_name_freeform.errors %}<ul class="errorlist"><li>{{ e }}</li></ul>{% endfor %}
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="{{ form.risk_level.id_for_label }}">Level Risiko</label>
+            {{ form.risk_level }}
+            {% for e in form.risk_level.errors %}<ul class="errorlist"><li>{{ e }}</li></ul>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label for="{{ form.keterangan.id_for_label }}">Keterangan / Notes</label>
+            {{ form.keterangan }}
+            {% for e in form.keterangan.errors %}<ul class="errorlist"><li>{{ e }}</li></ul>{% endfor %}
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeReportModal()">Batal</button>
+        <button type="submit" class="btn btn-primary" id="report-modal-submit-btn">{% if mode == 'edit' %}Simpan Perubahan{% else %}Tambah Pekerjaan{% endif %}</button>
+      </div>
+    </form>
+  </div>
+</div>

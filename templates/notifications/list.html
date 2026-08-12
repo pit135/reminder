@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block page_title %}Notifications{% endblock %}
+{% block page_subtitle %}Notifikasi Deadline Laporan{% endblock %}
+
+{% block content %}
+<div style="display:flex; justify-content:flex-end; margin-bottom:14px;">
+  <form method="post" action="{% url 'notifications:mark_all_read' %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-secondary btn-sm">Tandai semua sudah dibaca</button>
+  </form>
+</div>
+
+<div class="card">
+  {% for n in page_obj %}
+  <div class="notif-item {% if not n.is_read %}unread{% endif %}"
+       style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+    <div style="flex:1; min-width:0;">
+
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:6px;">
+        {% if n.notif_type == "mention" %}
+          <span style="background:#FEF3C7; color:#92400E; font-size:10px; font-weight:700; padding:3px 8px; border-radius:4px; letter-spacing:0.5px; line-height:1.4; white-space:nowrap;">@MENTION</span>
+        {% else %}
+          <span style="background:#fcb0b0; color:#970f0f; font-size:10px; font-weight:700; padding:3px 8px; border-radius:4px; letter-spacing:0.5px; line-height:1.4; white-space:nowrap;">DEADLINE</span>
+        {% endif %}
+
+        {% if n.report.nama_laporan %}
+          <span style="background:#FEE2E2; color:#991B1B; font-size:10px; font-weight:600; padding:3px 8px; border-radius:4px; line-height:1.4; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:220px;">{{ n.report.nama_laporan }}</span>
+        {% endif %}
+      </div>
+
+      <div class="msg">{{ n.message }}</div>
+      <div class="meta">
+        {% if n.notif_type != "mention" %}{{ n.report.entity.code }} · {% endif %}
+        {{ n.get_notif_type_display }} &nbsp;·&nbsp; {{ n.sent_at|date:"l, d F Y · H:i" }}
+      </div>
+    </div>
+
+    {% if not n.is_read %}
+    <form method="post" action="{% url 'notifications:mark_read' n.id %}" style="flex-shrink:0;">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-secondary btn-sm">Tandai dibaca</button>
+    </form>
+    {% endif %}
+  </div>
+  {% empty %}
+  <div class="empty-state">Belum ada notifikasi</div>
+  {% endfor %}
+</div>
+
+{% if page_obj.paginator.num_pages > 1 %}
+<div style="display: flex; align-items: center; justify-content: flex-end; margin-top: 20px;">
+  <div style="display: flex; gap: 6px; align-items: center;">
+    {% if page_obj.has_previous %}
+    <a href="?page={{ page_obj.previous_page_number }}&entity={{ current_entity }}&status={{ current_status }}&q={{ search }}&month={{ filter_month }}&year={{ filter_year }}&date={{ filter_date }}"
+       style="display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; background: var(--card); color: var(--ink-900); border-radius: 6px; font-size: 13px; font-weight: 600; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">‹ Prev</a>
+    {% else %}
+    <span style="display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; background: var(--bg); color: var(--ink-400); border-radius: 6px; font-size: 13px; font-weight: 600; cursor: not-allowed;">‹ Prev</span>
+    {% endif %}
+
+    {% for num in page_obj.paginator.page_range %}
+      {% if num == page_obj.number %}
+      <span style="display: inline-flex; align-items: center; justify-content: center; height: 32px; min-width: 32px; padding: 0 8px; background: #DC2626; color: #FFFFFF; border-radius: 6px; font-size: 13px; font-weight: 600;">{{ num }}</span>
+      {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+      <a href="?page={{ num }}&entity={{ current_entity }}&status={{ current_status }}&q={{ search }}&month={{ filter_month }}&year={{ filter_year }}&date={{ filter_date }}"
+         style="display: inline-flex; align-items: center; justify-content: center; height: 32px; min-width: 32px; padding: 0 8px; background: var(--card); color: var(--ink-900); border-radius: 6px; font-size: 13px; font-weight: 600; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">{{ num }}</a>
+      {% endif %}
+    {% endfor %}
+
+    {% if page_obj.has_next %}
+    <a href="?page={{ page_obj.next_page_number }}&entity={{ current_entity }}&status={{ current_status }}&q={{ search }}&month={{ filter_month }}&year={{ filter_year }}&date={{ filter_date }}"
+       style="display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; background: var(--card); color: var(--ink-900); border-radius: 6px; font-size: 13px; font-weight: 600; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">Next ›</a>
+    {% else %}
+    <span style="display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; background: var(--bg); color: var(--ink-400); border-radius: 6px; font-size: 13px; font-weight: 600; cursor: not-allowed;">Next ›</span>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

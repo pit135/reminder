@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block page_title %}{% if mode == 'edit' %}Edit Pekerjaan{% else %}Tambah Pekerjaan{% endif %}{% endblock %}
+{% block page_subtitle %}Lengkapi detail pekerjaan compliance{% endblock %}
+{% block content %}
+<style>
+  #report-modal-overlay {
+    position: static;
+    background: transparent;
+    padding: 0;
+    justify-content: flex-start;
+  }
+</style>
+{% include "reports/report_form_modal.html" %}
+{% endblock %}

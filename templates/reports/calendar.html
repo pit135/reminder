@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block page_title %}Calendar{% endblock %}
+{% block page_subtitle %}Lihat semua deadline pelaporan dalam satu tampilan{% endblock %}
+
+{% block extra_head %}
+<link href="https://cdnjs.cloudflare.com/ajax/libs/fullcalendar/6.1.11/index.global.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/fullcalendar/6.1.11/index.global.min.js"></script>
+
+<style>
+  .topbar-banner,
+  .topbar-right-pill,
+  .topbar-left,
+  .icon-btn {
+      position: relative !important;
+      z-index: 99999 !important;
+      overflow: visible !important; 
+  }
+  
+  /* kurangin seluruh z-index bawaan FullCalendar*/
+  #calendar, 
+  .fc {
+      position: relative !important;
+      z-index: 0 !important;
+      isolation: isolate !important; 
+  }
+
+  /* turunin paksa z-index tombol kalender*/
+  .fc .fc-button, 
+  .fc .fc-button-group > .fc-button,
+  .fc-scrollgrid {
+      z-index: 0 !important;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="calendar-legend">
+    <span class="legend-item"><span class="legend-dot" style="background:#EF4444"></span>Belum Dikerjakan</span>
+    <span class="legend-item"><span class="legend-dot" style="background:#F59E0B"></span>Diproses</span>
+    <span class="legend-item"><span class="legend-dot" style="background:#F97316"></span>Revisi</span>
+    <span class="legend-item"><span class="legend-dot" style="background:#10B981"></span>Selesai</span>
+    <span class="legend-item"><span class="legend-dot" style="background:#7F1D1D"></span>Lewat Deadline</span>
+  </div>
+  <div id="calendar"></div>
+</div>
+
+<div class="modal-overlay" id="eventModalOverlay" style="display:none;">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-header">
+      <h2 id="eventModalTitle">Detail Laporan</h2>
+      <button class="modal-close" onclick="closeEventModal()">&times;</button>
+    </div>
+    <div class="modal-body" id="eventModalBody"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const calendarEl = document.getElementById('calendar');
+  const calendar = new FullCalendar.Calendar(calendarEl, {
+    initialView: 'dayGridMonth',
+    height: 'auto',
+    headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,listMonth' },
+    events: "{% url 'reports:calendar_feed' %}",
+    eventClick: function(info) {
+      const p = info.event.extendedProps;
+      document.getElementById('eventModalTitle').textContent = info.event.title;
+      document.getElementById('eventModalBody').innerHTML = `
+        <p><strong>Entity:</strong> ${p.entity}</p>
+        <p><strong>Regulator:</strong> ${p.regulator || '-'}</p>
+        <p><strong>PIC:</strong> ${p.pic || '-'}</p>
+        <p><strong>Status:</strong> ${p.status}</p>
+        <p><strong>Sisa hari:</strong> ${p.days_left}</p>
+      `;
+      document.getElementById('eventModalOverlay').style.display = 'flex';
+    },
+  });
+  calendar.render();
+});
+
+function closeEventModal() {
+  document.getElementById('eventModalOverlay').style.display = 'none';
+}
+</script>
+{% endblock %}

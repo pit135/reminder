@@ -1,0 +1,199 @@
+{% load static %}
+<div class="modal-overlay" id="docs-modal-overlay" data-docs-upload-url="{% url 'reports:report_docs' report.pk %}" data-report-id="{{ report.pk }}">
+  <div class="modal" style="max-width:760px; width:100%;">
+
+    {# Header #}
+    <div class="modal-header" style="padding:20px 24px;">
+      <div>
+        <h2 style="margin:0 0 2px; font-size:17px;">Dokumen</h2>
+        <div style="font-size:12.5px; color:var(--ink-400); font-weight:400;">{{ report.nama_laporan }}</div>
+      </div>
+      <button type="button" class="modal-close" onclick="closeDocsModal()">&times;</button>
+    </div>
+
+    <div class="modal-body" style="padding:0;">
+
+      {# Document list #}
+      <div style="padding:20px 24px;" id="doc-list-wrapper">
+        {% if report.documents.all %}
+        <div style="display:flex; flex-direction:column; gap:10px;" id="doc-list">
+          
+          <div style="font-weight:600; font-size:14px; margin-top:5px; color:var(--ink-900);">Dokumen Review</div>
+          {% for doc in report.documents.all %}
+          {% if doc.doc_type == "review" or not doc.doc_type %}
+          <div class="doc-item" id="doc-item-{{ doc.pk }}"
+               style="display:flex; align-items:center; gap:14px; padding:12px 16px;
+                      background:var(--bg); border-radius:10px; border:1px solid var(--line);">
+            <div style="width:38px; height:38px; border-radius:8px; background:var(--purple-100);
+                        color:var(--purple-600); display:flex; align-items:center;
+                        justify-content:center; font-size:18px; flex-shrink:0;">
+              {% if doc.drive_link %}🔗
+              {% else %}
+                {% with doc.filename|lower as fname %}
+                {% if ".jpg" in fname or ".jpeg" in fname or ".png" in fname or ".gif" in fname or ".webp" in fname %}📷
+                {% else %}📄{% endif %}
+                {% endwith %}
+              {% endif %}
+            </div>
+            <div style="flex:1; min-width:0;">
+              <a href="{% if doc.drive_link %}{{ doc.drive_link }}{% else %}{% url 'reports:doc_download' doc.pk %}{% endif %}" target="_blank"
+                 style="font-weight:600; font-size:13.5px; color:var(--purple-600);
+                        text-decoration:none; display:block; overflow:hidden;
+                        text-overflow:ellipsis; white-space:nowrap;">
+                {% if doc.drive_link %}Tautan (Link){% else %}{{ doc.filename }}{% endif %}
+              </a>
+              <div style="font-size:12px; color:var(--ink-400); margin-top:2px;">
+                {% if doc.description %}{{ doc.description }} · {% endif %}
+                {{ doc.uploaded_at|date:"d M Y, H:i" }} · {{ doc.uploaded_by.get_full_name|default:doc.uploaded_by.username|default:"—" }}
+              </div>
+            </div>
+            <button
+              class="doc-delete-trigger"
+              data-doc-id="{{ doc.pk }}"
+              data-doc-name="{% if doc.drive_link %}Tautan (Link){% else %}{{ doc.filename }}{% endif %}"
+              title="Hapus file"
+              style="background:none; border:none; cursor:pointer; color:var(--ink-400);
+                     font-size:16px; padding:4px 8px; border-radius:6px; transition:all .15s;"
+              onmouseover="this.style.background='var(--red-bg)'; this.style.color='var(--red)'"
+              onmouseout="this.style.background='none'; this.style.color='var(--ink-400)'">✕</button>
+          </div>
+          {% endif %}
+          {% endfor %}
+
+          <div style="font-weight:600; font-size:14px; margin-top:20px; color:var(--ink-900);">Dokumen Final</div>
+          {% for doc in report.documents.all %}
+          {% if doc.doc_type == "final" %}
+          <div class="doc-item" id="doc-item-{{ doc.pk }}"
+               style="display:flex; align-items:center; gap:14px; padding:12px 16px;
+                      background:var(--bg); border-radius:10px; border:1px solid var(--line);">
+            <div style="width:38px; height:38px; border-radius:8px; background:var(--purple-100);
+                        color:var(--purple-600); display:flex; align-items:center;
+                        justify-content:center; font-size:18px; flex-shrink:0;">
+              {% if doc.drive_link %}🔗
+              {% else %}
+                {% with doc.filename|lower as fname %}
+                {% if ".jpg" in fname or ".jpeg" in fname or ".png" in fname or ".gif" in fname or ".webp" in fname %}📷
+                {% else %}📄{% endif %}
+                {% endwith %}
+              {% endif %}
+            </div>
+            <div style="flex:1; min-width:0;">
+              <a href="{% if doc.drive_link %}{{ doc.drive_link }}{% else %}{% url 'reports:doc_download' doc.pk %}{% endif %}" target="_blank"
+                 style="font-weight:600; font-size:13.5px; color:var(--purple-600);
+                        text-decoration:none; display:block; overflow:hidden;
+                        text-overflow:ellipsis; white-space:nowrap;">
+                {% if doc.drive_link %}Tautan (Link){% else %}{{ doc.filename }}{% endif %}
+              </a>
+              <div style="font-size:12px; color:var(--ink-400); margin-top:2px;">
+                {% if doc.description %}{{ doc.description }} · {% endif %}
+                {{ doc.uploaded_at|date:"d M Y, H:i" }} · {{ doc.uploaded_by.get_full_name|default:doc.uploaded_by.username|default:"—" }}
+              </div>
+            </div>
+            <button
+              class="doc-delete-trigger"
+              data-doc-id="{{ doc.pk }}"
+              data-doc-name="{% if doc.drive_link %}Tautan (Link){% else %}{{ doc.filename }}{% endif %}"
+              title="Hapus file"
+              style="background:none; border:none; cursor:pointer; color:var(--ink-400);
+                     font-size:16px; padding:4px 8px; border-radius:6px; transition:all .15s;"
+              onmouseover="this.style.background='var(--red-bg)'; this.style.color='var(--red)'"
+              onmouseout="this.style.background='none'; this.style.color='var(--ink-400)'">✕</button>
+          </div>
+          {% endif %}
+          {% endfor %}
+
+        </div>
+        {% else %}
+        <div id="doc-list"
+             style="text-align:center; padding:32px 0; color:var(--ink-400); font-size:14px;">
+          <div style="font-size:36px; margin-bottom:8px;">📂</div>
+          Belum ada dokumen
+        </div>
+        {% endif %}
+      </div>
+
+      {# Divider #}
+      <div style="border-top:1px solid var(--line); margin:0 24px;"></div>
+
+      {# Upload form #}
+      <div style="padding:20px 24px;">
+        <div style="font-size:13px; font-weight:600; color:var(--ink-900); margin-bottom:12px;">Upload File / Tautan</div>
+        <form id="docs-upload-form" enctype="multipart/form-data"
+              method="post" action="{% url 'reports:report_docs' report.pk %}">
+          {% csrf_token %}
+
+          {% comment %}
+            Area seret-lepas. Input aslinya disembunyikan tapi tetap dipakai,
+            supaya berkas hasil seret ikut terkirim lewat FormData tanpa perlu
+            jalur pengiriman terpisah.
+          {% endcomment %}
+          <div id="docs-dropzone"
+               style="border:2px dashed var(--line); border-radius:10px; padding:20px 16px;
+                      text-align:center; cursor:pointer; background:var(--bg);
+                      transition:border-color .15s, background .15s; margin-bottom:12px;">
+            <div style="font-size:26px; line-height:1; margin-bottom:6px;">📥</div>
+            <div style="font-size:13px; font-weight:600; color:var(--ink-900);">
+              Seret berkas ke sini, atau klik untuk memilih
+            </div>
+            <div style="font-size:11.5px; color:var(--ink-400); margin-top:3px;">
+              Bisa beberapa berkas sekaligus &middot; maksimal 25 MB per berkas
+            </div>
+            <input type="file" name="file" id="docs-file-input" multiple style="display:none;">
+          </div>
+
+          {# Daftar berkas terpilih, diisi oleh JS di dashboard.html #}
+          <div id="docs-file-list" style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px;"></div>
+
+          <div style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap;">
+          <div style="flex:1; min-width:140px;">
+            <label style="font-size:12px; font-weight:600; color:var(--ink-600); display:block; margin-bottom:5px;">Link</label>
+            <input type="url" name="drive_link" id="docs-link-input"
+                   placeholder="https://drive.google.com/..."
+                   style="width:100%; padding:7px 12px; border:1px solid var(--line);
+                          border-radius:8px; font-size:13px; box-sizing:border-box; background:var(--card); color:var(--ink-900);">
+          </div>
+          <div style="flex:1; min-width:140px;">
+            <label style="font-size:12px; font-weight:600; color:var(--ink-600); display:block; margin-bottom:5px;">Deskripsi</label>
+            <input type="text" name="description"
+                   placeholder="berlaku untuk semua berkas"
+                   style="width:100%; padding:7px 12px; border:1px solid var(--line);
+                          border-radius:8px; font-size:13px; box-sizing:border-box; background:var(--card); color:var(--ink-900);">
+          </div>
+          <div style="flex:1; min-width:120px;">
+            <label style="font-size:12px; font-weight:600; color:var(--ink-600); display:block; margin-bottom:5px;">Tipe Dokumen</label>
+            <select name="doc_type" style="width:100%; padding:7px 12px; border:1px solid var(--line); border-radius:8px; font-size:13px; box-sizing:border-box; background:var(--card); color:var(--ink-900);">
+              <option value="review">Review</option>
+              <option value="final">Final</option>
+            </select>
+          </div>
+          <div>
+            <button type="submit" id="docs-upload-btn" class="btn btn-primary"
+                    style="white-space:nowrap; height:40px; padding:0 20px;">
+              ⬆ Tambahkan
+            </button>
+          </div>
+          </div>
+        </form>
+        <div id="docs-upload-error"
+             style="display:none; margin-top:8px; color:var(--red); font-size:12.5px;"></div>
+        <div id="docs-upload-success"
+             style="display:none; margin-top:8px; color:var(--green); font-size:12.5px;"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+{# Delete doc confirmation — no script, handled by dashboard.html JS #}
+<div class="modal-overlay" id="doc-delete-modal" style="display:none; z-index:10000;">
+  <div class="modal" style="max-width:380px; text-align:center;">
+    <div class="modal-body" style="padding:32px 28px;">
+      <h3 style="margin:0 0 8px; color:var(--ink-900); font-size:17px;">Hapus Dokumen</h3>
+      <p id="doc-delete-name" style="color:var(--ink-600); font-size:13.5px; margin-bottom:24px;"></p>
+      <div style="display:flex; justify-content:center; gap:12px;">
+        <button type="button" class="btn btn-secondary" onclick="this.closest('.modal-overlay').style.display='none';">Batal</button>
+              <button type="submit" id="doc-delete-confirm-btn" class="btn btn-primary">Hapus File</button>
+      </div>
+    </div>
+  </div>
+</div>

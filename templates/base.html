@@ -1,0 +1,288 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Dompet Kilat{% endblock %}</title>
+  {% comment %}
+    SVG didahulukan supaya ikon tetap tajam di layar retina dan latarnya
+    transparan; PNG disediakan sebagai cadangan untuk peramban lama.
+    Catatan: komentar di sini harus memakai blok comment, sebab komentar
+    ringkas hanya berlaku satu baris - kalau ditulis melebihi satu baris,
+    isinya justru ikut ter-render sebagai teks di halaman.
+  {% endcomment %}
+  <link rel="icon" href="{% static 'images/favicon.svg' %}" type="image/svg+xml">
+  <link rel="icon" href="{% static 'images/favicon-32.png' %}" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="{% static 'images/apple-touch-icon.png' %}">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <script>
+    if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  </script>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  {% if user.is_authenticated %}
+  <!-- mobile sidebar overlay -->
+  <div class="mobile-sidebar-overlay" id="mobileSidebarOverlay" onclick="closeMobileSidebar()"></div>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="mainSidebar">
+      <div class="brand">
+        <img src="{% static 'images/logo.png' %}" alt="Logo" class="brand-mark" style="background:transparent; padding:0; object-fit:contain;">
+        <div>
+          <div class="brand-name">Dompet Kilat</div>
+        </div>
+      </div>
+
+      <nav>
+        <div class="nav-section-label">Dashboard</div>
+        <ul class="nav-list">
+          <li><a class="nav-item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'reports:dashboard' %}">All Work</a></li>
+          <li><a class="nav-item {% if request.resolver_match.url_name == 'calendar' %}active{% endif %}" href="{% url 'reports:calendar' %}">Calendar</a></li>
+          <li><a class="nav-item {% if request.resolver_match.url_name == 'list' %}active{% endif %}" href="{% url 'notifications:list' %}">Notifications</a></li>
+        </ul>
+
+        <div class="nav-section-label" style="margin-top:18px;">Entities</div>
+        <ul class="nav-list">
+          {% for e in nav_entities %}
+          <li><a class="nav-item" href="{% url 'reports:dashboard' %}?entity={{ e.code }}">
+            <span class="entity-dot" style="background:{{ e.color_tag }}"></span>{{ e.code }}
+          </a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+
+      <div style="margin-top:auto; padding: 16px; background: rgba(255, 255, 255, 0.25); backdrop-filter: blur(12px); border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.5); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div class="avatar" style="background: url({% static 'images/avatar.jpg' %}) center/cover; background-color: #FFFFFF; color:#DC2626;">
+            {{ user.first_name|first|default:user.username|first|upper }}
+          </div>
+          <div style="flex:1; min-width:0; color: #FFFFFF;">
+            <div style="font-size:14px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ user.get_full_name|default:user.username }}</div>
+            <div style="font-size:12px; color: rgba(255, 255, 255, 0.8); text-transform:capitalize;">{{ user.role|default:"Admin" }}</div>
+          </div>
+        </div>
+        <a href="{% url 'accounts:logout' %}" class="btn btn-sm" style="width:100%; justify-content:center; margin-top:12px; background: rgba(255,255,255,0.3); border: 1px solid rgba(255,255,255,0.6); color: #FFFFFF; font-weight: 600; border-radius: 8px;">Logout</a>
+      </div>
+    </aside>
+
+    <div class="main-col">
+      <div class="topbar" style="background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 20px 32px 20px; padding: 24px 32px; position: relative; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 4px 20px rgba(153,27,27,0.03);">
+        <div style="display:flex; align-items:center; gap:12px; position: relative; z-index: 1;">
+          <!-- hamburger button (mobile) -->
+          <button class="hamburger-btn" id="hamburgerBtn" onclick="toggleMobileSidebar()" aria-label="Menu">
+            <span></span><span></span><span></span>
+          </button>
+          <div>
+            <div class="page-title">{% block page_title %}{% endblock %}</div>
+            <div class="page-subtitle">{% block page_subtitle %}{% endblock %}</div>
+          </div>
+        </div>
+        
+        <div class="topbar-actions" style="position: relative; z-index: 1; display: flex; align-items: center; gap: 14px;">
+          <div style="background: var(--card); padding: 6px 12px 6px 8px; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); display: flex; align-items: center; gap: 10px;">
+            <div class="avatar" style="width: 28px; height: 28px; border-radius: 50%; font-size: 11px; background-color: #FEE2E2; color: #B91C1C;">
+              {{ user.first_name|first|default:user.username|first|upper }}
+            </div>
+            <div style="position:relative; margin-right:4px;">
+              <button class="icon-btn" onclick="toggleTheme()" aria-label="Toggle Theme" style="border: none; background: transparent; width: auto; height: auto; padding: 4px; color: var(--ink-600);" id="theme-toggle-btn">
+                <svg id="theme-icon-light" style="display:none;" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                <svg id="theme-icon-dark" style="display:block;" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+              </button>
+            </div>
+            <div style="position:relative;">
+              <button class="icon-btn" onclick="toggleNotifDropdown()" aria-label="Notifikasi" style="border: none; background: transparent; width: auto; height: auto; padding: 4px; color: #DC2626;" id="desktop-notif-btn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                {% if nav_unread_count %}<span class="badge-count" style="top: -2px; right: -2px;" id="desktop-badge">{{ nav_unread_count }}</span>{% endif %}
+              </button>
+              <div class="notif-dropdown" id="notifDropdown">
+                <div class="notif-header">
+                  <span>Notifikasi</span>
+                  <a href="{% url 'notifications:list' %}">Lihat semua</a>
+                </div>
+                {% for n in nav_recent_notifications|slice:":5" %}
+                <div class="notif-item {% if not n.is_read %}unread{% endif %}">
+                  <div class="msg">
+                    {% if n.notif_type == "mention" %}
+                    <span style="display:inline-block; background:#FEF3C7; color:#92400E; font-size:10px; font-weight:700; padding:1px 6px; border-radius:4px; margin-bottom:3px;">@MENTION</span><br>
+                    {% endif %}
+                    {{ n.message }}
+                  </div>
+                  <div class="meta">{{ n.sent_at|date:"l, d F Y · H:i" }}</div>
+                </div>
+                {% empty %}
+                <div class="notif-empty">Belum ada notifikasi.</div>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="topbar-decor" style="position: absolute; bottom: 0; left: 0; right: 0; height: 60%; border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; background: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 200' preserveAspectRatio='none'%3E%3Cpath d='M0,200 L0,150 L100,120 L200,160 L300,90 L400,140 L500,60 L600,110 L700,40 L800,80 L900,20 L1000,60 L1000,200 Z' fill='rgba(0,0,0,0.02)'/%3E%3Cpath d='M0,200 L0,170 L150,140 L250,180 L350,100 L450,150 L550,70 L650,130 L750,50 L850,100 L1000,40 L1000,200 Z' fill='rgba(0,0,0,0.03)'/%3E%3Cpath fill='none' stroke='rgba(0,0,0,0.06)' stroke-width='2' d='M0,150 L100,120 L200,160 L300,90 L400,140 L500,60 L600,110 L700,40 L800,80 L900,20 L1000,60'/%3E%3C/svg%3E&quot;) no-repeat bottom center; background-size: cover; pointer-events: none; z-index: 0;"></div>
+      </div>
+
+      <div class="content">
+        {% if messages %}
+          {% for m in messages %}
+            <div class="alert alert-{{ m.tags|default:'info' }}">
+              {% if 'safe' in m.extra_tags %}{{ m|safe }}{% else %}{{ m }}{% endif %}
+            </div>
+          {% endfor %}
+        {% endif %}
+        {% block content %}{% endblock %}
+      </div>
+    </div>
+
+    <!-- mobile bottom navigation -->
+    <nav class="mobile-bottom-nav">
+      <a href="{% url 'reports:dashboard' %}" class="mobile-nav-item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <span>All Work</span>
+      </a>
+      <a href="{% url 'reports:calendar' %}" class="mobile-nav-item {% if request.resolver_match.url_name == 'calendar' %}active{% endif %}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>Calendar</span>
+      </a>
+      <a href="{% url 'notifications:list' %}" class="mobile-nav-item {% if request.resolver_match.url_name == 'list' %}active{% endif %}" style="position:relative;" id="mobile-notif-btn">
+        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        {% if nav_unread_count %}<span class="badge-count" style="top:-4px; right:calc(50% - 20px);" id="mobile-badge">{{ nav_unread_count }}</span>{% endif %}
+        <span>Notifikasi</span>
+      </a>
+    </nav>
+  </div>
+  {% else %}
+    {% block auth_content %}{% endblock %}
+  {% endif %}
+
+  <script>
+    function toggleNotifDropdown() {
+      document.getElementById('notifDropdown').classList.toggle('open');
+    }
+    document.addEventListener('click', function(e) {
+      const dd = document.getElementById('notifDropdown');
+      if (!dd) return;
+      if (!e.target.closest('.notif-dropdown') && !e.target.closest('.icon-btn')) {
+        dd.classList.remove('open');
+      }
+    });
+    document.addEventListener('DOMContentLoaded', function() {
+      setTimeout(function() {
+        const alerts = document.querySelectorAll('.alert');
+        alerts.forEach(function(alert) {
+          alert.style.transition = "opacity 0.5s ease";
+          alert.style.opacity = "0";
+          setTimeout(() => alert.remove(), 500);
+        });
+      }, 5000);
+    });
+
+    function toggleTheme() {
+      const docEl = document.documentElement;
+      const current = docEl.getAttribute('data-theme');
+      const newTheme = current === 'dark' ? 'light' : 'dark';
+      docEl.setAttribute('data-theme', newTheme);
+      localStorage.setItem('theme', newTheme);
+      updateThemeIcon(newTheme);
+    }
+    
+    function updateThemeIcon(theme) {
+      const lightIcon = document.getElementById('theme-icon-light');
+      const darkIcon = document.getElementById('theme-icon-dark');
+      if (lightIcon && darkIcon) {
+        if (theme === 'dark') {
+          lightIcon.style.display = 'block';
+          darkIcon.style.display = 'none';
+        } else {
+          lightIcon.style.display = 'none';
+          darkIcon.style.display = 'block';
+        }
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      const theme = document.documentElement.getAttribute('data-theme') || 'light';
+      updateThemeIcon(theme);
+    });
+
+    function toggleMobileSidebar() {
+      const sidebar = document.getElementById('mainSidebar');
+      const overlay = document.getElementById('mobileSidebarOverlay');
+      if (!sidebar) return;
+      sidebar.classList.toggle('mobile-open');
+      overlay.classList.toggle('active');
+      document.body.classList.toggle('sidebar-open');
+    }
+    function closeMobileSidebar() {
+      const sidebar = document.getElementById('mainSidebar');
+      const overlay = document.getElementById('mobileSidebarOverlay');
+      if (!sidebar) return;
+      sidebar.classList.remove('mobile-open');
+      overlay.classList.remove('active');
+      document.body.classList.remove('sidebar-open');
+    }
+
+    // notifikasi real time (SSE)
+    if (window.EventSource) {
+      const source = new EventSource("{% url 'notifications:stream' %}");
+      
+      source.onmessage = function(event) {
+        const data = JSON.parse(event.data);
+        updateNotificationBadges(data.count);
+      };
+
+      source.onerror = function(event) {
+        console.error("SSE connection error", event);
+      };
+    }
+
+    function updateNotificationBadges(count) {
+      // update desktop badge
+      const desktopBtn = document.getElementById('desktop-notif-btn');
+      if (desktopBtn) {
+        let desktopBadge = document.getElementById('desktop-badge');
+        if (count > 0) {
+          if (!desktopBadge) {
+            desktopBadge = document.createElement('span');
+            desktopBadge.id = 'desktop-badge';
+            desktopBadge.className = 'badge-count';
+            desktopBadge.style.top = '-2px';
+            desktopBadge.style.right = '-2px';
+            desktopBtn.appendChild(desktopBadge);
+          }
+          desktopBadge.textContent = count;
+        } else {
+          if (desktopBadge) desktopBadge.remove();
+        }
+      }
+
+      // update mobile badge
+      const mobileBtn = document.getElementById('mobile-notif-btn');
+      if (mobileBtn) {
+        let mobileBadge = document.getElementById('mobile-badge');
+        if (count > 0) {
+          if (!mobileBadge) {
+            mobileBadge = document.createElement('span');
+            mobileBadge.id = 'mobile-badge';
+            mobileBadge.className = 'badge-count';
+            mobileBadge.style.top = '-4px';
+            mobileBadge.style.right = 'calc(50% - 20px)';
+            const spanLabel = mobileBtn.querySelector('span:not(.badge-count)');
+            if (spanLabel) {
+               mobileBtn.insertBefore(mobileBadge, spanLabel);
+            } else {
+               mobileBtn.appendChild(mobileBadge);
+            }
+          }
+          mobileBadge.textContent = count;
+        } else {
+          if (mobileBadge) mobileBadge.remove();
+        }
+      }
+    }
+  </script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

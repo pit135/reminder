@@ -1,0 +1,824 @@
+{% extends "base.html" %}
+{% block page_title %}All Work{% endblock %}
+{% block page_subtitle %}Filter and manage all work{% endblock %}
+{% block extra_head %}
+<style>
+.analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.stat-card {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.02);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.stat-icon {
+  width: 48px; height: 48px;
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.stat-info { flex: 1; min-width: 0; }
+.stat-label { font-size: 13px; color: var(--ink-400); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+.stat-value { font-size: 24px; font-weight: 700; color: var(--ink-900); display: flex; align-items: center; gap: 8px;}
+
+@media (max-width: 900px) {
+  .analytics-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+}
+@media (max-width: 480px) {
+  .analytics-grid { grid-template-columns: 1fr; }
+}
+</style>
+{% endblock %}
+{% block content %}
+<div style="display:flex; justify-content:flex-end; margin-bottom:16px; gap:10px; flex-wrap:wrap;">
+  {% if request.user.role == 'admin' %}
+  <button id="sheets-export-btn" onclick="exportToSheets(); return false;" class="btn btn-secondary" style="display:inline-flex; align-items:center; gap:6px;">
+    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+    <span id="sheets-btn-label">To Google Sheets</span>
+  </button>
+  {% endif %}
+
+  <a href="{% url 'reports:history_deleted' %}" class="btn btn-secondary" style="display:inline-flex; align-items:center; gap:6px;">
+    Riwayat Dihapus
+  </a>
+  <button onclick="openReportModal('{% url 'reports:report_create' %}'); return false;" class="btn btn-primary">+ Add Job</button>
+</div>
+<div class="analytics-grid">
+  <div class="stat-card">
+    <div class="stat-icon" style="background: var(--purple-50); color: var(--purple-700);">
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16c0 1.1.9 2 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/><path d="M14 3v5h5M16 13H8M16 17H8M10 9H8"/></svg>
+    </div>
+    <div class="stat-info">
+      <div class="stat-label">Total Pekerjaan</div>
+      <div class="stat-value">{{ total_reports_count }}</div>
+    </div>
+  </div>
+  
+  <div class="stat-card">
+    <div class="stat-icon" style="background: var(--amber-bg); color: var(--amber);">
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    </div>
+    <div class="stat-info">
+      <div class="stat-label">Sedang Diproses</div>
+      <div class="stat-value">{{ in_progress_reports_count }}</div>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-icon" style="background: var(--red-bg); color: var(--red);">
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    </div>
+    <div class="stat-info">
+      <div class="stat-label">Terlewat / Overdue</div>
+      <div class="stat-value">{{ overdue_reports_count }}</div>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-icon" style="background: var(--green-bg); color: var(--green);">
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+    </div>
+    <div class="stat-info">
+      <div class="stat-label">Selesai</div>
+      <div class="stat-value">{{ done_reports_count }}
+        {% if total_reports_count > 0 %}
+        <span style="font-size:12px; background:var(--green-bg); color:var(--green); padding:2px 6px; border-radius:4px; font-weight:600;">{{ progress_percentage }}%</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="filter-bar">
+  <div style="display:flex; gap:4px; align-items:center;">
+    <a href="?entity=all&status={{ current_status }}&month={{ filter_month }}&year={{ filter_year }}" class="pill {% if current_entity == 'all' %}active{% endif %}">All</a>
+    {% for e in entities %}
+      <a href="?entity={{ e.code }}&status={{ current_status }}&month={{ filter_month }}&year={{ filter_year }}" class="pill {% if current_entity == e.code %}active{% endif %}">{{ e.code }}</a>
+    {% endfor %}
+  </div>
+  <div class="filter-divider"></div>
+  <form method="get" style="flex:1; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+    <input type="hidden" name="entity" value="{{ current_entity }}">
+    <input type="text" name="q" value="{{ search }}" class="search-input" placeholder="Cari laporan...">
+    
+    <select name="status" class="form-input" style="width:auto; max-width:160px; padding:8px 30px 8px 12px; border-radius:6px;" onchange="this.form.submit()">
+      <option value="all" {% if current_status == 'all' %}selected{% endif %}>Semua Status</option>
+      {% for value, label in status_choices %}
+      <option value="{{ value }}" {% if current_status == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    
+    <select name="month" class="form-input" style="width:auto; max-width:140px; padding:8px 30px 8px 12px; border-radius:6px;">
+      <option value="">Semua Bulan</option>
+      <option value="1"  {% if filter_month == '1'  %}selected{% endif %}>Januari</option>
+      <option value="2"  {% if filter_month == '2'  %}selected{% endif %}>Februari</option>
+      <option value="3"  {% if filter_month == '3'  %}selected{% endif %}>Maret</option>
+      <option value="4"  {% if filter_month == '4'  %}selected{% endif %}>April</option>
+      <option value="5"  {% if filter_month == '5'  %}selected{% endif %}>Mei</option>
+      <option value="6"  {% if filter_month == '6'  %}selected{% endif %}>Juni</option>
+      <option value="7"  {% if filter_month == '7'  %}selected{% endif %}>Juli</option>
+      <option value="8"  {% if filter_month == '8'  %}selected{% endif %}>Agustus</option>
+      <option value="9"  {% if filter_month == '9'  %}selected{% endif %}>September</option>
+      <option value="10" {% if filter_month == '10' %}selected{% endif %}>Oktober</option>
+      <option value="11" {% if filter_month == '11' %}selected{% endif %}>November</option>
+      <option value="12" {% if filter_month == '12' %}selected{% endif %}>Desember</option>
+    </select>
+    
+    <input type="text" name="year" value="{{ filter_year }}" placeholder="Tahun" class="form-input" style="width:80px; padding:8px 12px; border-radius:6px;" inputmode="numeric" pattern="[0-9]*">
+    <input type="date" name="date" value="{{ filter_date }}" class="form-input" style="width:130px; padding:8px 12px; border-radius:6px;" placeholder="Tgl Deadline">
+    
+    <button type="submit" class="btn btn-secondary btn-sm" style="padding:6px 16px; border-radius:6px; height:auto; margin-left:auto;">Filter</button>
+  </form>
+</div>
+<div class="card" style="border:none; box-shadow:none; margin-bottom:0;">
+  <table class="report-table">
+    <thead>
+      <tr>
+        <th style="text-align:left;">NAMA PEKERJAAN</th>
+        <th style="text-align:center;">REGULATOR</th>
+        <th style="text-align:center;">PORTAL/SISTEM</th>
+        <th style="text-align:center;">FREKUENSI</th>
+        <th style="text-align:center;">DIVISI</th>
+        <th style="text-align:center;">PENGUNGGAH</th>
+        <th style="text-align:center;">PIC</th>
+        <th style="text-align:center;">DEADLINE</th>
+        <th style="text-align:center;">STATUS</th>
+        <th style="text-align:center;">DOCS</th>
+        <th style="width:1%; white-space:nowrap;"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in page_obj %}
+      <tr>
+        <td style="vertical-align:middle;">
+          <div class="report-name" style="display:flex; align-items:center; gap:6px;">
+            <span style="color:var(--brand-color); text-decoration:underline; cursor:pointer;" onclick="openDrawer({{ r.id }})">{{ r.nama_laporan }}</span>
+            {% if request.user.role != 'staff' %}
+            <select class="status-select" style="padding:2px 24px 2px 8px; font-size:10px; border-radius:4px; font-weight:600; height:auto; border:1px solid var(--line); background-color: {% if r.risk_level == 1 %}#FEE2E2; color:#DC2626;{% elif r.risk_level == 2 %}#FEF3C7; color:#D97706;{% else %}#D1FAE5; color:#059669;{% endif %}" onchange="changeRisk({{ r.id }}, this.value, this)">
+              <option value="1" {% if r.risk_level == 1 %}selected{% endif %}>High Risk</option>
+              <option value="2" {% if r.risk_level == 2 %}selected{% endif %}>Medium Risk</option>
+              <option value="3" {% if r.risk_level == 3 %}selected{% endif %}>Low Risk</option>
+            </select>
+            {% else %}
+              {% if r.risk_level == 1 %}<span style="background:#FEE2E2; color:#DC2626; font-size:10px; padding:2px 6px; border-radius:4px; font-weight:600; white-space:nowrap;">High Risk</span>
+              {% elif r.risk_level == 2 %}<span style="background:#FEF3C7; color:#D97706; font-size:10px; padding:2px 6px; border-radius:4px; font-weight:600; white-space:nowrap;">Medium Risk</span>
+              {% elif r.risk_level == 3 %}<span style="background:#D1FAE5; color:#059669; font-size:10px; padding:2px 6px; border-radius:4px; font-weight:600; white-space:nowrap;">Low Risk</span>
+              {% endif %}
+            {% endif %}
+          </div>
+          {% if r.keterangan %}<div class="report-meta" style="font-style:italic;">{{ r.keterangan }}</div>{% endif %}
+        </td>
+        <td style="text-align:center; vertical-align:middle; font-size:14px;">{{ r.regulator|default:"-" }}</td>
+        <td style="text-align:center; vertical-align:middle; font-size:14px;">{{ r.portal_sistem|default:"-" }}</td>
+        <td style="text-align:center; vertical-align:middle; font-size:14px;">{{ r.get_frekuensi_display|default:"-" }}</td>
+        <td style="text-align:center; vertical-align:middle;">
+          {% if r.entity %}
+            <span class="entity-tag"><span class="entity-dot" style="background:{{ r.entity.color_tag }}"></span>{{ r.entity.code }}</span>
+          {% else %}
+            -
+          {% endif %}
+        </td>
+        <td style="text-align:center; vertical-align:middle;">
+          {{ r.pengunggah_freeform|default:"-" }}
+        </td>
+        <td style="text-align:center; vertical-align:middle;">
+          {{ r.pic_name_freeform|default:"-" }}
+        </td>
+        <td style="text-align:center; vertical-align:middle;">
+          {{ r.deadline_next|date:"Y-m-d" }}
+          <div class="report-meta">
+            {% if r.is_overdue %}Lewat {{ r.days_overdue }} hari
+            {% elif r.days_left == 0 %}Hari ini
+            {% elif r.days_left > 0 %}{{ r.days_left }} hari lagi
+            {% endif %}
+          </div>
+        </td>
+        <td style="text-align:center; vertical-align:middle;">
+          {% comment %}
+            Dropdown ini dulu disembunyikan untuk peran staff, padahal
+            report_change_status tidak pernah memeriksa peran sama sekali -
+            jadi pembatasannya hanya di tampilan, bukan penegakan. Staff tetap
+            perlu menandai pekerjaannya sendiri selesai, dan cakupannya sudah
+            dibatasi oleh divisi lewat _visible_reports.
+          {% endcomment %}
+          <select class="status-select {{ r.display_status }}" data-report-id="{{ r.id }}" onchange="changeStatus({{ r.id }}, this.value, this)">
+            <option value="pending" {% if r.status == 'pending' %}selected{% endif %}>Belum Dikerjakan</option>
+            <option value="in_progress" {% if r.status == 'in_progress' %}selected{% endif %}>Diproses</option>
+            <option value="revision" {% if r.status == 'revision' %}selected{% endif %}>Revisi</option>
+            <option value="done" {% if r.status == 'done' %}selected{% endif %}>Selesai</option>
+          </select>
+        </td>
+        <td style="text-align:center; vertical-align:middle;">
+          <button id="doc-count-btn-{{ r.id }}" onclick="openDocsModal('{% url 'reports:report_docs' r.id %}'); return false;"
+                  style="background:none; border:none; cursor:pointer; padding:0;
+                         color:var(--ink-600); font-weight:500; font-size:13.5px; display:inline-flex; align-items:center; gap:4px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+            Docs
+            <span style="background: linear-gradient(145deg, #FCA5A5 0%, #EF4444 100%); color:#fff; border-radius:4px; padding:1px 6px; font-size:11px; font-weight:700; margin-left:2px;">{{ r.doc_count }}</span>
+          </button>
+        </td>
+        <td style="vertical-align:middle; width:1%; white-space:nowrap;">
+          <div style="display:flex; gap:6px;">
+            <button onclick="openReportModal('{% url 'reports:report_edit' r.id %}'); return false;" class="btn btn-secondary btn-sm" style="padding:4px 10px; border-radius:6px; font-size:12px; background:var(--card);">
+              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:2px;"><polygon points="16 3 21 8 8 21 3 21 3 16 16 3"></polygon></svg>
+              Edit
+            </button>
+            {% if user.role != 'staff' %}
+            <button onclick="openDeleteModal('{% url 'reports:report_delete' r.id %}'); return false;" class="btn btn-secondary btn-sm btn-danger-outline" style="padding:4px 10px; border-radius:6px; font-size:12px; background:var(--red-bg); border:1px solid #FCA5A5;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:2px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+              Hapus
+            </button>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="11" class="empty-state">Belum ada laporan</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if page_obj.paginator.num_pages > 1 %}
+<div id="pagination-container" style="display:flex; align-items:center; justify-content:space-between; margin-top:18px; flex-wrap:wrap; gap:10px;">
+  <div style="font-size:13px; color:var(--ink-400);">
+    Menampilkan <strong>{{ page_obj.start_index }}</strong>–<strong>{{ page_obj.end_index }}</strong>
+    dari <strong>{{ total_count }}</strong> laporan
+  </div>
+  <div style="display:flex; gap:6px; align-items:center;">
+    {% if page_obj.has_previous %}
+    <a href="?page={{ page_obj.previous_page_number }}&entity={{ current_entity }}&status={{ current_status }}&q={{ search }}&month={{ filter_month }}&year={{ filter_year }}&date={{ filter_date }}"
+       style="display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; background: var(--card); color: var(--ink-900); border-radius: 6px; font-size: 13px; font-weight: 600; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">‹ Prev</a>
+    {% else %}
+    <span style="display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; background: var(--bg); color: var(--ink-400); border-radius: 6px; font-size: 13px; font-weight: 600; cursor: not-allowed;">‹ Prev</span>
+    {% endif %}
+    
+    {% for num in page_obj.paginator.page_range %}
+      {% if num == page_obj.number %}
+      <span style="display: inline-flex; align-items: center; justify-content: center; height: 32px; min-width: 32px; padding: 0 8px; background: #DC2626; color: #FFFFFF; border-radius: 6px; font-size: 13px; font-weight: 600;">{{ num }}</span>
+      {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+      <a href="?page={{ num }}&entity={{ current_entity }}&status={{ current_status }}&q={{ search }}&month={{ filter_month }}&year={{ filter_year }}&date={{ filter_date }}"
+         style="display: inline-flex; align-items: center; justify-content: center; height: 32px; min-width: 32px; padding: 0 8px; background: var(--card); color: var(--ink-900); border-radius: 6px; font-size: 13px; font-weight: 600; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">{{ num }}</a>
+      {% endif %}
+    {% endfor %}
+    
+    {% if page_obj.has_next %}
+    <a href="?page={{ page_obj.next_page_number }}&entity={{ current_entity }}&status={{ current_status }}&q={{ search }}&month={{ filter_month }}&year={{ filter_year }}&date={{ filter_date }}"
+       style="display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; background: var(--card); color: var(--ink-900); border-radius: 6px; font-size: 13px; font-weight: 600; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">Next ›</a>
+    {% else %}
+    <span style="display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; background: var(--bg); color: var(--ink-400); border-radius: 6px; font-size: 13px; font-weight: 600; cursor: not-allowed;">Next ›</span>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+<div id="dynamic-modal-container"></div>
+<div class="modal-overlay" id="delete-modal" style="display:none;">
+  <div class="modal" style="max-width:400px; text-align:center;">
+    <div class="modal-body" style="padding-top:32px;">
+      <h3 style="margin-top:0; color:var(--ink-900);">Hapus Pekerjaan</h3>
+      <p style="color:var(--ink-600); margin-bottom:24px;">Yakin ingin menghapus pekerjaan ini?</p>
+      <form id="delete-form" method="post" onsubmit="this.querySelector('button[type=submit]').disabled=true;">
+        {% csrf_token %}
+        <div style="display:flex; justify-content:center; gap:12px;">
+          <button type="button" class="btn btn-secondary" onclick="closeDeleteModal()">Batal</button>
+          <button type="submit" class="btn btn-primary">Hapus</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block extra_scripts %}
+<script>
+
+
+function changeRisk(reportId, riskVal, selectEl) {
+  fetch(`/reports/${reportId}/risk/`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-CSRFToken': CSRF,
+    },
+    body: `risk_level=${riskVal}`,
+  })
+  .then(res => res.json())
+  .then(data => { 
+    if (data.ok) {
+      if (data.risk_level == 1) { selectEl.style.backgroundColor = '#FEE2E2'; selectEl.style.color = '#DC2626'; }
+      else if (data.risk_level == 2) { selectEl.style.backgroundColor = '#FEF3C7'; selectEl.style.color = '#D97706'; }
+      else { selectEl.style.backgroundColor = '#D1FAE5'; selectEl.style.color = '#059669'; }
+    } else {
+      alert(data.error || 'Gagal mengubah risk');
+    }
+  });
+}
+const CSRF = '{{ csrf_token }}';
+const SHEETS_EXPORT_URL = "{% url 'reports:report_export_sheets' %}";
+function exportToSheets() {
+  const btn = document.getElementById('sheets-export-btn');
+  const label = document.getElementById('sheets-btn-label');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  label.textContent = 'Menyiapkan…';
+  const params = new URLSearchParams(window.location.search);
+  fetch(SHEETS_EXPORT_URL + '?' + params.toString(), {
+    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+  })
+  .then(r => r.json())
+  .then(data => {
+    btn.disabled = false;
+        label.innerHTML = 'To Google Sheets';
+    if (data.ok) {
+      window.open(data.url, '_blank');
+            showToast('Spreadsheet berhasil diupdate! Membuka di tab baru…', 'success');
+    } else {
+            showToast('Gagal: ' + (data.error || 'Terjadi kesalahan.'), 'error');
+    }
+  })
+  .catch(() => {
+    btn.disabled = false;
+        label.innerHTML = 'To Google Sheets';
+    showToast('Gagal terhubung ke server.', 'error');
+  });
+}
+function showToast(msg, type) {
+  const existing = document.getElementById('sheets-toast');
+  if (existing) existing.remove();
+  const toast = document.createElement('div');
+  toast.id = 'sheets-toast';
+  toast.textContent = msg;
+  toast.style.cssText = [
+    'position:fixed', 'bottom:24px', 'right:24px', 'z-index:9999',
+    'padding:12px 20px', 'border-radius:10px', 'font-size:14px',
+    'font-weight:500', 'box-shadow:0 4px 20px rgba(0,0,0,.15)',
+    'transition:opacity .4s',
+    type === 'success'
+      ? 'background:#10B981;color:#fff;'
+      : 'background:#EF4444;color:#fff;'
+  ].join(';');
+  document.body.appendChild(toast);
+  setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 400); }, 4000);
+}
+function getContainer() { return document.getElementById('dynamic-modal-container'); }
+function setModalHTML(html) {
+  const container = getContainer();
+  container.innerHTML = html;
+  container.querySelectorAll('script').forEach(oldScript => {
+    const newScript = document.createElement('script');
+    [...oldScript.attributes].forEach(attr => newScript.setAttribute(attr.name, attr.value));
+    newScript.textContent = oldScript.textContent;
+    oldScript.parentNode.replaceChild(newScript, oldScript);
+  });
+}
+const _confirmedStatusMap = new Map();
+const _pendingStatusRows = new Set();
+
+function changeStatus(reportId, status, selectEl) {
+  const originalClass = selectEl.className;
+  const originalValue = selectEl.value;
+  _pendingStatusRows.add(reportId);
+  fetch(`/reports/${reportId}/status/`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-CSRFToken': CSRF,
+    },
+    body: `status=${status}`,
+  })
+  .then(res => res.json())
+  .then(data => {
+    _pendingStatusRows.delete(reportId);
+    if (data.ok) {
+      const newClass = 'status-select ' + data.display_status;
+      selectEl.className = newClass;
+      const opts = selectEl.options;
+      for (let i = 0; i < opts.length; i++) {
+        if (opts[i].value === data.status) opts[i].selected = true;
+      }
+      _confirmedStatusMap.set(reportId, {
+        status: data.status,
+        display_status: data.display_status,
+        className: newClass,
+      });
+      showToast('Status berhasil diubah ke: ' + data.label, 'success');
+      
+      refreshDashboardData();
+    } else {
+      selectEl.className = originalClass;
+      selectEl.value = originalValue;
+      showToast(data.error || 'Gagal mengubah status.', 'error');
+    }
+  })
+  .catch(() => {
+    _pendingStatusRows.delete(reportId);
+    selectEl.className = originalClass;
+    selectEl.value = originalValue;
+    showToast('Koneksi gagal. Coba lagi.', 'error');
+  });
+}
+function openReportModal(url) {
+  fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+    .then(res => res.text()).then(html => setModalHTML(html));
+}
+
+let _drawerCloseTimer = null;
+
+function openDrawer(id) {
+  if (_drawerCloseTimer) {
+    clearTimeout(_drawerCloseTimer);
+    _drawerCloseTimer = null;
+  }
+  const container = getContainer();
+  if (container) container.innerHTML = '';
+
+  fetch(`/reports/${id}/detail/`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+    .then(res => res.text())
+    .then(html => setModalHTML(html));
+}
+
+function closeDrawer() {
+  const drawer = document.getElementById('side-drawer');
+  if (drawer) drawer.style.transform = 'translateX(100%)';
+  if (_drawerCloseTimer) clearTimeout(_drawerCloseTimer);
+  _drawerCloseTimer = setTimeout(() => {
+    const container = getContainer();
+    if (container) container.innerHTML = '';
+    _drawerCloseTimer = null;
+  }, 320);
+}
+
+function closeReportModal() { setModalHTML(''); }
+function openDeleteModal(url) {
+  document.getElementById('delete-form').action = url;
+  document.getElementById('delete-modal').style.display = 'flex';
+}
+function closeDeleteModal() {
+  document.getElementById('delete-modal').style.display = 'none';
+}
+function openDocsModal(url) {
+  fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+    .then(res => res.text()).then(html => setModalHTML(html));
+}
+function closeDocsModal() { setModalHTML(''); }
+function reloadDocsModal() {
+  const overlay = getContainer().querySelector('#docs-modal-overlay');
+  if (!overlay) return;
+  const url = overlay.dataset.docsUploadUrl;
+  if (url) {
+    fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(res => res.text()).then(html => setModalHTML(html));
+  }
+}
+let _pendingDocId = null;
+function _showDocDeleteConfirm(docId, docName) {
+  _pendingDocId = docId;
+  const modal = getContainer().querySelector('#doc-delete-modal');
+  const nameEl = getContainer().querySelector('#doc-delete-name');
+  if (!modal || !nameEl) return;
+  nameEl.textContent = 'Yakin hapus "' + docName + '"?';
+  modal.style.display = 'flex';
+}
+function _hideDocDeleteConfirm() {
+  const modal = getContainer().querySelector('#doc-delete-modal');
+  if (modal) modal.style.display = 'none';
+  _pendingDocId = null;
+}
+document.addEventListener('click', function(e) {
+  const container = getContainer();
+  if (e.target.id === 'docs-modal-overlay') { closeDocsModal(); return; }
+  if (e.target.id === 'doc-delete-cancel-btn') { _hideDocDeleteConfirm(); return; }
+  if (e.target.id === 'doc-delete-confirm-btn') {
+    if (!_pendingDocId) return;
+    const btn = e.target;
+    btn.disabled = true; btn.textContent = 'Menghapus…';
+    fetch('/reports/doc/' + _pendingDocId + '/delete/', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': CSRF, 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(r => {
+      if (!r.ok) throw new Error('Gagal menghubungi server.');
+      return r.text();
+    })
+    .then(text => {
+      try {
+        return JSON.parse(text);
+      } catch (e) {
+        throw new Error('Respons tidak valid.');
+      }
+    })
+    .then(data => {
+      if (data.ok) {
+        const overlay = container.querySelector('#docs-modal-overlay');
+        if (overlay) {
+          const rId = overlay.dataset.reportId;
+          const countBtn = document.getElementById('doc-count-btn-' + rId);
+          if (countBtn && data.doc_count !== undefined) {
+            countBtn.innerHTML = `
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+              Docs
+              <span style="background: linear-gradient(145deg, #FCA5A5 0%, #EF4444 100%); color:#fff; border-radius:4px; padding:1px 6px; font-size:11px; font-weight:700; margin-left:2px;">${data.doc_count}</span>
+            `;
+          }
+        }
+        const item = container.querySelector('#doc-item-' + _pendingDocId);
+        if (item) item.remove();
+        const list = container.querySelector('#doc-list');
+        if (list && list.querySelectorAll('.doc-item').length === 0) {
+          list.innerHTML = '<div style="text-align:center; padding:32px 0; color:var(--ink-400); font-size:14px;"><div style="font-size:36px; margin-bottom:8px;">📂</div>Belum ada dokumen atau link yang diunggah.</div>';
+        }
+        _hideDocDeleteConfirm();
+        btn.disabled = false; btn.textContent = 'Hapus File';
+      } else {
+        showToast(data.error || 'Gagal menghapus file.', 'error');
+        btn.disabled = false; btn.textContent = 'Hapus File';
+      }
+    })
+    .catch((err) => { 
+      showToast(err.message || 'Gagal menghapus file.', 'error');
+      btn.disabled = false; btn.textContent = 'Hapus File'; 
+    });
+    return;
+  }
+  const delTrigger = e.target.closest('.doc-delete-trigger');
+  if (delTrigger && container.contains(delTrigger)) {
+    _showDocDeleteConfirm(delTrigger.dataset.docId, delTrigger.dataset.docName);
+    return;
+  }
+});
+function submitReportModal(e, form) {
+  e.preventDefault();
+  const btn = document.getElementById('report-modal-submit-btn');
+  if (btn) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = 'Menyimpan…';
+  }
+  fetch(form.action, {
+    method: 'POST',
+    headers: {
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-CSRFToken': CSRF,
+    },
+    body: new FormData(form)
+  })
+  .then(res => {
+    const ct = res.headers.get('content-type') || '';
+    return ct.includes('json') ? res.json() : res.text();
+  })
+  .then(data => {
+    if (typeof data === 'object' && data.ok) {
+      window.location.reload();
+    } else {
+      setModalHTML(data);
+      if (btn) { btn.disabled = false; btn.textContent = btn.dataset.originalText || 'Simpan'; }
+    }
+  })
+  .catch(() => {
+    if (btn) { btn.disabled = false; btn.textContent = btn.dataset.originalText || 'Simpan'; }
+  });
+}
+// ---- Unggah dokumen: banyak berkas + seret-lepas ----
+// Modal dimuat lewat AJAX, jadi elemennya belum ada saat skrip ini dijalankan.
+// Karena itu semua handler didelegasikan ke document, bukan dipasang langsung.
+
+function docsEscape(teks) {
+  const d = document.createElement('div');
+  d.textContent = teks;
+  return d.innerHTML;
+}
+
+function docsRenderFileList() {
+  const input = document.getElementById('docs-file-input');
+  const list = document.getElementById('docs-file-list');
+  if (!input || !list) return;
+  if (!input.files.length) { list.innerHTML = ''; return; }
+  let html = '';
+  Array.from(input.files).forEach(function(f, i) {
+    const mb = (f.size / 1048576).toFixed(1);
+    const lewat = f.size > 25 * 1024 * 1024;
+    html += `
+      <div style="display:flex; align-items:center; gap:10px; padding:7px 12px;
+                  background:var(--bg); border:1px solid ${lewat ? '#FCA5A5' : 'var(--line)'};
+                  border-radius:8px; font-size:12.5px;">
+        <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis;
+                     white-space:nowrap; color:var(--ink-900);">${docsEscape(f.name)}</span>
+        <span style="color:${lewat ? 'var(--red)' : 'var(--ink-400)'}; white-space:nowrap;">
+          ${mb} MB${lewat ? ' — terlalu besar' : ''}
+        </span>
+        <button type="button" onclick="docsRemoveFile(${i})" title="Buang dari daftar"
+                style="background:none; border:none; cursor:pointer; color:var(--ink-400);
+                       font-size:14px; padding:0 2px; line-height:1;">&times;</button>
+      </div>`;
+  });
+  list.innerHTML = html;
+}
+
+function docsSetFiles(daftar) {
+  const input = document.getElementById('docs-file-input');
+  if (!input) return;
+  // FileList tidak bisa disusun langsung; DataTransfer satu-satunya jalan
+  // yang didukung untuk mengubah isi input file.
+  const dt = new DataTransfer();
+  daftar.forEach(function(f) { dt.items.add(f); });
+  input.files = dt.files;
+  docsRenderFileList();
+}
+
+function docsRemoveFile(idx) {
+  const input = document.getElementById('docs-file-input');
+  if (!input) return;
+  docsSetFiles(Array.from(input.files).filter(function(_, i) { return i !== idx; }));
+}
+
+function docsAddFiles(baru) {
+  const input = document.getElementById('docs-file-input');
+  if (!input) return;
+  const sudah = Array.from(input.files);
+  // Berkas dengan nama dan ukuran sama dianggap duplikat, supaya seret dua
+  // kali tidak menghasilkan dua baris dokumen yang identik.
+  Array.from(baru).forEach(function(f) {
+    const kembar = sudah.some(function(s) { return s.name === f.name && s.size === f.size; });
+    if (!kembar) sudah.push(f);
+  });
+  docsSetFiles(sudah);
+}
+
+function docsDropzoneAktif(dz, aktif) {
+  dz.style.borderColor = aktif ? 'var(--brand-color)' : 'var(--line)';
+  dz.style.background = aktif ? 'var(--red-bg)' : 'var(--bg)';
+}
+
+document.addEventListener('click', function(e) {
+  // Input file-nya berada DI DALAM dropzone. Tanpa penjagaan ini, click()
+  // yang kita picu sendiri akan menggelembung balik ke sini dan memanggil
+  // click() lagi tanpa henti.
+  if (e.target.id === 'docs-file-input') return;
+  const dz = e.target.closest && e.target.closest('#docs-dropzone');
+  if (dz) document.getElementById('docs-file-input').click();
+});
+
+document.addEventListener('change', function(e) {
+  if (e.target.id === 'docs-file-input') docsRenderFileList();
+});
+
+document.addEventListener('dragover', function(e) {
+  const dz = e.target.closest && e.target.closest('#docs-dropzone');
+  if (dz) { e.preventDefault(); docsDropzoneAktif(dz, true); return; }
+  // Kalau modal dokumen terbuka, tahan juga seretan yang meleset dari kotaknya.
+  // Tanpa ini peramban membuka berkasnya dan modal yang sedang diisi hilang.
+  if (document.getElementById('docs-dropzone')) e.preventDefault();
+});
+
+document.addEventListener('dragleave', function(e) {
+  const dz = e.target.closest && e.target.closest('#docs-dropzone');
+  if (dz && !dz.contains(e.relatedTarget)) docsDropzoneAktif(dz, false);
+});
+
+document.addEventListener('drop', function(e) {
+  const dz = e.target.closest && e.target.closest('#docs-dropzone');
+  if (dz) {
+    e.preventDefault();
+    docsDropzoneAktif(dz, false);
+    if (e.dataTransfer && e.dataTransfer.files.length) docsAddFiles(e.dataTransfer.files);
+    return;
+  }
+  if (document.getElementById('docs-dropzone')) e.preventDefault();
+});
+
+document.addEventListener('submit', function(e) {
+  if (e.target.id === 'docs-upload-form') {
+    e.preventDefault();
+    const form = e.target;
+    const btn = document.getElementById('docs-upload-btn');
+    const errEl = document.getElementById('docs-upload-error');
+    const fileInput = document.getElementById('docs-file-input');
+    const linkInput = document.getElementById('docs-link-input');
+    const jumlah = fileInput ? fileInput.files.length : 0;
+    if (!jumlah && (!linkInput || !linkInput.value.trim())) {
+      if (errEl) { errEl.textContent = 'Seret berkas ke kotak di atas, atau masukkan tautan.'; errEl.style.display = 'block'; }
+      return;
+    }
+    if (errEl) errEl.style.display = 'none';
+    if (btn) { btn.disabled = true; btn.textContent = jumlah > 1 ? `Mengupload ${jumlah} berkas…` : 'Mengupload…'; }
+    fetch(form.action, {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      body: new FormData(form)
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.ok) {
+        const overlay = document.querySelector('#docs-modal-overlay');
+        if (overlay) {
+          const rId = overlay.dataset.reportId;
+          const countBtn = document.getElementById('doc-count-btn-' + rId);
+          if (countBtn && data.doc_count !== undefined) {
+            countBtn.innerHTML = `
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+              Docs
+              <span style="background: linear-gradient(145deg, #FCA5A5 0%, #EF4444 100%); color:#fff; border-radius:4px; padding:1px 6px; font-size:11px; font-weight:700; margin-left:2px;">${data.doc_count}</span>
+            `;
+          }
+        }
+        reloadDocsModal();
+      } else {
+        if (errEl) { errEl.textContent = data.error || 'Gagal mengupload.'; errEl.style.display = 'block'; }
+        if (btn) { btn.disabled = false; btn.textContent = '⬆ Tambahkan'; }
+      }
+    })
+    .catch(() => {
+      if (btn) { btn.disabled = false; btn.textContent = '⬆ Tambahkan'; }
+    });
+    return;
+  }
+});
+
+function refreshDashboardData() {
+  const dynContainer = document.querySelector('#dynamic-modal-container');
+  const hasModalContent = dynContainer && dynContainer.innerHTML.trim() !== '';
+  const hasVisibleOverlay = document.querySelector('.modal-overlay[style*="display: flex"]') !== null ||
+                            document.querySelector('.modal-overlay[style*="display:flex"]') !== null;
+  const isAnyModalOpen = hasModalContent || hasVisibleOverlay;
+  if (isAnyModalOpen) return;
+
+  const currentUrl = new URL(window.location.href);
+  currentUrl.searchParams.set('_t', new Date().getTime());
+
+  fetch(currentUrl.toString(), {
+    headers: { 
+      'X-Requested-With': 'XMLHttpRequest',
+      'Cache-Control': 'no-cache'
+    },
+    cache: 'no-store'
+  })
+  .then(res => res.text())
+  .then(html => {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, 'text/html');
+    
+    // update analytics grid
+    const newAnalytics = doc.querySelector('.analytics-grid');
+    const oldAnalytics = document.querySelector('.analytics-grid');
+    if (newAnalytics && oldAnalytics) {
+      oldAnalytics.innerHTML = newAnalytics.innerHTML;
+    }
+
+    const newTbody = doc.querySelector('.report-table tbody');
+    const oldTbody = document.querySelector('.report-table tbody');
+    if (newTbody && oldTbody) {
+      const newRows = newTbody.querySelectorAll('tr');
+      const oldRows = oldTbody.querySelectorAll('tr');
+
+      newRows.forEach((newRow, idx) => {
+        const selectEl = newRow.querySelector('select[data-report-id]');
+        const reportId = selectEl ? parseInt(selectEl.dataset.reportId) : null;
+
+        if (reportId && _pendingStatusRows.has(reportId)) return;
+
+        if (oldRows[idx]) {
+          oldRows[idx].innerHTML = newRow.innerHTML;
+        } else {
+          oldTbody.appendChild(newRow.cloneNode(true));
+        }
+
+        if (reportId && _confirmedStatusMap.has(reportId)) {
+          const saved = _confirmedStatusMap.get(reportId);
+          const row = oldRows[idx] || oldTbody.lastElementChild;
+          const sel = row.querySelector('select[data-report-id]');
+          if (sel) {
+            sel.className = saved.className;
+            const opts = sel.options;
+            for (let i = 0; i < opts.length; i++) {
+              if (opts[i].value === saved.status) { opts[i].selected = true; break; }
+            }
+          }
+        }
+      });
+
+      while (oldTbody.rows.length > newRows.length) {
+        oldTbody.deleteRow(oldTbody.rows.length - 1);
+      }
+    }
+    
+    const newPagination = doc.getElementById('pagination-container');
+    const oldPagination = document.getElementById('pagination-container');
+    if (newPagination && oldPagination) {
+      oldPagination.innerHTML = newPagination.innerHTML;
+    }
+  })
+  .catch(err => console.error('Gagal auto-refresh data:', err));
+}
+
+setInterval(refreshDashboardData, 3000);
+</script>
+{% endblock %}
